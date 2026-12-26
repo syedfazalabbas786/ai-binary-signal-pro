@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Arrange Android project structure
+        run: |
+          mkdir -p app/src/main/java/com/example/aibinarysignalpro
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          copy_if_needed() {
+            local name="$1"
+            local dest="$2"
+            local found
+            found=$(find . -name "$name" -not -path "./.git/*" | head -n 1)
+            if [ -n "$found" ] && [ "$(realpath "$found")" != "$(realpath -m "$dest")" ]; then
+              cp "$found" "$dest"
+              echo "Copied $found -> $dest"
+            fi
+          }
+          copy_if_needed "MainActivity.kt" "app/src/main/java/com/example/aibinarysignalpro/MainActivity.kt"
+          copy_if_needed "AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
+          copy_if_needed "strings.xml" "app/src/main/res/values/strings.xml"
+          copy_if_needed "themes.xml" "app/src/main/res/values/themes.xml"
+          copy_if_needed "ic_launcher_background.xml" "app/src/main/res/drawable/ic_launcher_background.xml"
+          copy_if_needed "ic_launcher_foreground.xml" "app/src/main/res/drawable/ic_launcher_foreground.xml"
+          copy_if_needed "ic_launcher.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+          copy_if_needed "ic_launcher_round.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          copy_if_needed "proguard-rules.pro" "app/proguard-rules.pro"
+          ls -R app/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Binary-Signal-Pro-itel-A60s-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
